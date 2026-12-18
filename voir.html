@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Création</title>
+<style>
+  html,body{margin:0;background:#1d1517;min-height:100%;font-family:Arial,sans-serif;color:#fff}
+  #w{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:8px;box-sizing:border-box}
+  img{max-width:100%;height:auto;border-radius:8px;background:#fdf5f2;display:block}
+  #m{text-align:center;font-size:15px;padding:20px}
+</style>
+</head>
+<body>
+<div id="w"><div id="m">Chargement de la photo…</div></div>
+<script>
+(function(){
+  var w=document.getElementById('w'), m=document.getElementById('m');
+  var u=''; try{ u=new URLSearchParams(location.search).get('u')||''; }catch(e){}
+  var ok=false; try{ var x=new URL(u); ok = x.protocol==='https:' && /shopify/i.test(x.hostname); }catch(e){}
+  if(!ok){ m.textContent='Photo introuvable.'; return; }
+  var im=new Image(); im.alt='Création';
+  im.onload=function(){ w.innerHTML=''; w.appendChild(im); };
+  im.onerror=function(){ m.textContent='La photo ne s\u2019affiche pas.'; };
+  im.src=u;
+})();
+</script>
+</body>
+</html>
