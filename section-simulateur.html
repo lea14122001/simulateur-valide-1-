@@ -1,0 +1,112 @@
+<!-- =====================================================================
+  SIMULATEUR LES PERLES DE LEA — à coller dans une section « Liquid personnalisé »
+  (Boutique en ligne > Thèmes > Personnaliser > page du simulateur > Ajouter une section > Liquid personnalisé)
+  Il affiche le simulateur et ajoute la création validée au panier Shopify (avec la photo et le détail).
+  ===================================================================== -->
+<div id="lpdl-sim" style="max-width:1100px;margin:0 auto;">
+  <iframe id="lpdl-iframe"
+          src="https://lea14122001.github.io/simulateur-valide-1-/simulateur-bulles.html?wix=1"
+          style="width:100%;height:2600px;border:0;display:block;" title="Simulateur" loading="eager"></iframe>
+</div>
+
+<script>
+(function () {
+  // ------------------------------------------------------------------
+  //  À REMPLIR : pour chaque modèle, l'« identifiant d'URL » (handle) de l'article Shopify.
+  //  C'est la fin de l'adresse de l'article : https://ta-boutique.com/products/CE-QUI-EST-ICI
+  //  Laisse '' pour un modèle qui n'existe pas encore.
+  // ------------------------------------------------------------------
+  var PRODUITS = {
+    'tetine-simple': '',
+    'tetine-prenom1': 'attache-tetine-test',
+    'tetine-prenom2': '',
+    'tetine-simple-clip': '',
+    'tetine-prenom1-clip': '',
+    'tetine-prenom2-clip': '',
+    'doudou-sans': '',
+    'doudou-prenom': '',
+    'doudou-sans-clip': '',
+    'doudou-prenom-clip': '',
+    'anneau-prenom': '',
+    'portecle-simple': '',
+    'portecle-fantaisie': '',
+    'portecle-lettres': '',
+    'portecle-fantaisie-double': '',
+    'portecle-lettres-double': ''
+  };
+  // Options en plus (articles à part, ajoutés si la cliente les a choisies)
+  var EXTRAS = { anneau: '', mam: '' };
+
+  var NOM_PHOTO = 'Photo de la création';
+  var NOM_DETAILS = 'Ma création';
+
+  var iframe = document.getElementById('lpdl-iframe');
+  var params = new URLSearchParams(location.search);
+
+  function say(msg) { try { iframe.contentWindow.postMessage(msg, '*'); } catch (e) {} }
+  function coupe(t, n) { t = t || ''; return t.length > n ? t.slice(0, n - 1) + '…' : t; }
+
+  // handle -> identifiant de la variante (Shopify le donne tout seul)
+  function variantId(handle) {
+    return fetch('/products/' + encodeURIComponent(handle) + '.js', { headers: { Accept: 'application/json' } })
+      .then(function (r) { if (!r.ok) throw new Error('Article introuvable : ' + handle); return r.json(); })
+      .then(function (p) {
+        var v = (p.variants || []).filter(function (x) { return x.available; })[0] || (p.variants || [])[0];
+        if (!v) throw new Error('Pas de variante : ' + handle);
+        return v.id;
+      });
+  }
+
+  function ajouter(d) {
+    var handle = PRODUITS[d.cle];
+    if (!handle) return Promise.reject(new Error('Article Shopify non renseigné pour : ' + d.cle));
+
+    var details = coupe([
+      d.fil ? 'Fil : ' + d.fil : '',
+      d.prenomPerso ? 'Prénom : ' + d.prenomPerso : '',
+      d.message ? 'Message : ' + d.message : '',
+      d.composition || ''
+    ].filter(Boolean).join(' | '), 480);
+    var photo = d.photo && /^https?:\/\//.test(d.photo) ? d.photo : 'Photo indisponible';
+
+    var props = {};
+    props[NOM_PHOTO] = photo;
+    props[NOM_DETAILS] = details;
+
+    var extrasHandles = (d.extras || []).map(function (k) { return EXTRAS[k]; }).filter(Boolean);
+
+    return Promise.all([variantId(handle)].concat(extrasHandles.map(variantId))).then(function (ids) {
+      var items = [{ id: ids[0], quantity: 1, properties: props }];
+      ids.slice(1).forEach(function (id) { items.push({ id: id, quantity: 1 }); });
+      return fetch('/cart/add.js', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ items: items })
+      });
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { throw new Error('Panier refusé : ' + t); });
+      return r.json();
+    });
+  }
+
+  window.addEventListener('message', function (e) {
+    if (e.source !== iframe.contentWindow) return;
+    var d = e.data;
+    if (!d || d.source !== 'lpdl') return;
+
+    if (d.type === 'ready') say({ type: 'init', creation: params.get('creation') || '', option: params.get('option') || '' });
+
+    if (d.type === 'height') iframe.style.height = Math.max(700, Math.round(d.value)) + 'px';
+
+    if (d.type === 'order') {
+      ajouter(d).then(function () {
+        say({ type: 'cart-result', ok: true });
+        setTimeout(function () { location.href = '/cart'; }, 1800);
+      }).catch(function (err) {
+        console.error('Ajout au panier impossible :', err);
+        say({ type: 'cart-result', ok: false });
+      });
+    }
+  });
+})();
+</script>
